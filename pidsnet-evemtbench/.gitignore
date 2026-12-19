@@ -1,0 +1,21 @@
+# data, downloads and results stay local (tens of GB)
+data/
+archives/
+repos/
+runs/
+notes/
+*.tar.gz
+*.f32
+*.npy
+*.pt
+# python / editor
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.idea/
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz

@@ -1,0 +1,80 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{mathptmx,amsmath,amssymb}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\definecolor{fe}{HTML}{EEEEEE}
+\definecolor{ts}{HTML}{DCEBFB}
+\definecolor{tsd}{HTML}{257DE0}
+\definecolor{ls}{HTML}{D3F2EA}
+\definecolor{lsd}{HTML}{00A383}
+\definecolor{cc}{HTML}{FDE6D8}
+\definecolor{ccd}{HTML}{E0601A}
+% ---- appearance knobs: change these to restyle the whole figure ----
+\definecolor{ink}{HTML}{000000}        % main text color (000000 = black)
+\colorlet{arrowc}{ink}                 % arrow color (e.g. ink!70 for lighter)
+\colorlet{borderc}{ink!85}             % box border color
+\colorlet{labelc}{ink!90}              % color of the small side labels
+\newcommand{\arrowwidth}{0.7pt}       % arrow line width
+\newcommand{\boxwidth}{0.6pt}         % box border width
+\newcommand{\tipsize}{4.5pt}          % arrowhead length
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize, text=ink, >={Stealth[length=\tipsize]}, line width=\boxwidth,
+  box/.style={draw=borderc, rounded corners=1.5pt, align=center, inner sep=3pt},
+  op/.style={box, fill=white, minimum width=27mm, minimum height=5.6mm},
+  stream/.style={box, minimum width=30mm, minimum height=15mm},
+  head/.style={box, fill=white, minimum width=25mm, minimum height=5.6mm},
+  lab/.style={font=\scriptsize, align=center, text=labelc},
+  arr/.style={->, draw=arrowc, line width=\arrowwidth}]
+
+% input
+\node[box, fill=white, minimum width=19mm, minimum height=24mm] (in) {Line-end\\meters\\$m=1,\dots,M$\\[2pt]$\mathbf{i}_m[n],\ \mathbf{v}_m[n]$\\(3 phases each)\\[2pt]{\scriptsize 9.6\,kHz}};
+\node[lab, below=1pt of in] {window: $-3.3$ to $+16.7$\,ms\\+ the cycle before};
+
+% front end
+\node[op, right=9mm of in, yshift=7.5mm] (d1) {$\Delta x[n]=x[n]-x[n-N]$};
+\node[op, below=2.2mm of d1] (d2) {Clarke: $abc\to\alpha\beta0$};
+\node[op, below=2.2mm of d2] (d3) {$\tilde{\mathbf{G}}=\mathbf{G}/\max|\mathbf{G}|$ per group};
+\begin{scope}[on background layer]
+\node[box, fill=fe, dashed, fit=(d1)(d3), inner sep=3pt, label={[lab, yshift=-1pt]above:Physics-informed front end\\(no trainable parameters)}] (fe) {};
+\end{scope}
+\draw[arr] (d1) -- (d2); \draw[arr] (d2) -- (d3);
+\draw[arr] (in.east) -- (fe.west |- in.east);
+
+% streams
+\node[stream, fill=ts, draw=tsd, right=24mm of fe, yshift=11mm] (tsn) {\textbf{Type stream}\\[1pt]Conv\,7 $\to$ 5 residual\\blocks $\to$ mean+max pool\\[1pt]{\scriptsize 256 features}};
+\node[stream, fill=ls, draw=lsd, right=24mm of fe, yshift=-11mm] (lsn) {\textbf{Location stream}\\[1pt]Conv\,7 $\to$ 5 residual\\blocks $\to$ mean+max pool\\[1pt]{\scriptsize 256 features}};
+\draw[arr] (fe.east) ++(0,2mm) coordinate (a) -- ++(3mm,0) |- node[lab, pos=0.66, above] {$\tilde{\mathbf{I}},\Delta\tilde{\mathbf{I}},\tilde{\mathbf{V}},\Delta\tilde{\mathbf{V}}$ ($12M$ ch.)} (tsn.west);
+\draw[arr] (fe.east) ++(0,-2mm) coordinate (b) -- ++(3mm,0) |- node[lab, pos=0.66, below] {$\Delta\tilde{\mathbf{I}}$ only ($3M$ ch.)} (lsn.west);
+\node[lab, text=labelc] at ($(tsn.south)!0.5!(lsn.north)$) {separate weights};
+
+% heads
+\node[head, right=7mm of tsn, yshift=3.6mm] (hp) {Phase class (11)};
+\node[head, below=1.6mm of hp] (hf) {Fault class (7/9)};
+\node[head, right=7mm of lsn, yshift=3.6mm] (he) {Element (+none)};
+\node[head, below=1.6mm of he] (hl) {Location (\% of line)};
+\draw[arr] (tsn.east) -- ++(2.5mm,0) |- (hp.west); \draw[arr] (tsn.east) -- ++(2.5mm,0) |- (hf.west);
+\draw[arr] (lsn.east) -- ++(2.5mm,0) |- (he.west); \draw[arr] (lsn.east) -- ++(2.5mm,0) |- (hl.west);
+
+% consistency check
+\node[box, fill=cc, draw=ccd, right=8mm of hf, yshift=-7.6mm, minimum width=25mm, minimum height=14mm] (cc) {\textbf{Consistency check}\\[1pt]fault if phase $\neq$\\switching \textbf{or}\\element $\neq$ none};
+\draw[arr] (hp.east) -- ++(3mm,0) |- ([yshift=3mm]cc.west);
+\draw[arr] (he.east) -- ++(3mm,0) |- ([yshift=-3mm]cc.west);
+
+% residual block inset
+\node[box, fill=white, font=\scriptsize, anchor=north west] (r1) at ($(in.south west)+(9mm,-17mm)$) {DW\,7 ($s$)};
+\node[lab, anchor=south west] at ($(r1.north west)+(-7mm,1.5mm)$) {\textbf{Residual block} (DW: depthwise, PW: pointwise convolution)};
+\node[box, fill=white, right=2mm of r1, font=\scriptsize] (r2) {BN};
+\node[box, fill=white, right=2mm of r2, font=\scriptsize] (r3) {PW};
+\node[box, fill=white, right=2mm of r3, font=\scriptsize] (r4) {BN, SiLU};
+\node[box, fill=white, right=2mm of r4, font=\scriptsize] (r5) {DW\,7};
+\node[box, fill=white, right=2mm of r5, font=\scriptsize] (r6) {PW};
+\node[box, fill=white, right=2mm of r6, font=\scriptsize] (r7) {BN};
+\node[circle, draw=borderc, inner sep=0.6pt, right=3mm of r7, font=\scriptsize] (sum) {$+$};
+\node[box, fill=white, right=3mm of sum, font=\scriptsize] (r8) {SiLU};
+\foreach \u/\v in {r1/r2,r2/r3,r3/r4,r4/r5,r5/r6,r6/r7,r7/sum,sum/r8} \draw[arr] (\u) -- (\v);
+\coordinate (sc0) at ($(r1.west)+(-2.5mm,0)$);
+\draw[arr] ($(sc0)+(-4mm,0)$) -- (r1.west);
+\draw[arr] (sc0) -- ++(0,-4.5mm) -| node[lab, pos=0.25, below] {shortcut: identity, or PW ($s$) + BN when the shape changes} (sum.south);
+\node[lab, right=3mm of r8, align=left, text=labelc] {channels 32, 48, 64, 96, 128\\strides 1, 2, 2, 2, 2};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,6 @@
+# Python 3.10+ (tested with 3.12). Install PyTorch for your CUDA version from https://pytorch.org first.
+torch>=2.1
+numpy>=1.26
+pandas>=2.0
+networkx>=3.0      # reads the dataset's grid graph (impedance_fl.py)
+matplotlib>=3.7    # plot_noise.py only
