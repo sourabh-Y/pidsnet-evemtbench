@@ -1,6 +1,6 @@
 r"""Collect all result files in runs\ into tables (mean +- std over seeds).
 
-Usage (from the repository root):
+Usage (from D:\hallucinations\cnn-fault\evemtbench):
   python code\summarize.py runs > notes\summary.txt
   python code\summarize.py runs "no class weights" > notes\final.txt   (only configurations containing the text)
 Also writes notes\summary.csv (one row per configuration, split, test set and noise level).
@@ -127,7 +127,7 @@ def main(d, only=None):
                 if len(T):
                     table(T, f"{grid}: {split} split, {st} set (30 dB)")
 
-    N = S[(S.split == "official") & S.cfg.str.startswith("PIDS-Net")]
+    N = S[(S.split == "official") & S.cfg.str.startswith("PIDS-Net") & (S.jitter == 0)]
     for grid, cfg in sorted(set(zip(N.grid, N.cfg))):
         sub = N[(N.cfg == cfg) & (N.grid == grid)]
         if sub.snr.nunique() < 2:
@@ -141,6 +141,22 @@ def main(d, only=None):
             for _, row in T.sort_values("order").iterrows():
                 snr = "none" if row.snr <= 0 else f"{row.snr:g} dB"
                 print(f"| {snr} | {row['seeds']} | " + " | ".join(fmt(row, c) for c, _ in COLS) + " |")
+    J = S[(S.split == "official") & (S.snr == 30)]
+    for grid in sorted(J.grid.unique(), key=lambda g: (g != "DoubleLine", g)):
+        Jg = J[J.grid == grid]
+        cfgs = [c for c in sorted(Jg.cfg.unique()) if Jg[Jg.cfg == c].jitter.nunique() > 1]
+        if not cfgs:
+            continue
+        for st in ("test", "benchmark"):
+            print(f"\n## Trigger error ({grid}): official {st}, 30 dB (onset error drawn uniformly within +-the value)\n")
+            print("| configuration | trigger error | seeds | " + " | ".join(lab for _, lab in COLS) + " |")
+            print("|---|---|---|" + "---|" * len(COLS))
+            for c in cfgs:
+                T = Jg[(Jg.cfg == c) & (Jg.set == st)].sort_values("jitter")
+                for _, row in T.iterrows():
+                    j = int(row.jitter)
+                    jt = "0" if j == 0 else f"+-{j / 9.6:.1f} ms ({j} samples)"
+                    print(f"| {c} | {jt} | {row['seeds']} | " + " | ".join(fmt(row, k) for k, _ in COLS) + " |")
     print(f"\n(saved {out / 'summary.csv'}; SC = short circuits, HIF/Inc = high-impedance and incipient faults)")
 
 
